@@ -721,6 +721,11 @@ private:
     // Dump plotfiles at exactcly the designated period by changing dt
     amrex::Real m_plot_per_exact  = -1.0;
 
+    // Dump plotfiles at equal ratios of simulation time (log-spaced): write when
+    // floor(log10(time)/m_plot_log_per) increases, i.e. at t = 10^(k*m_plot_log_per).
+    // Pure function of (m_cur_time, m_dt), so restart-safe and independent of max_step.
+    amrex::Real m_plot_log_per = -1.0;
+
     int m_last_plt = -1;
     std::string m_plot_file{"plt"};
 
@@ -1111,9 +1116,10 @@ private:
 
     void Advance (double cur_time);
     [[nodiscard]] bool writeNow () {
-        return writeNow(m_plot_int, m_plot_per_approx, m_plot_per_exact); }
+        return writeNow(m_plot_int, m_plot_per_approx, m_plot_per_exact, m_plot_log_per); }
     [[nodiscard]] bool writeNow (int a_plot_int, amrex::Real a_plot_per_approx,
-                                 amrex::Real a_plot_per_exact) const;
+                                 amrex::Real a_plot_per_exact,
+                                 amrex::Real a_plot_log_per = -1.0) const;
 
     ///////////////////////////////////////////////////////////////////////////
     //

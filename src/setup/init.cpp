@@ -404,11 +404,15 @@ void incflo::ReadIOParameters()
     pp.query("plot_int"       , m_plot_int);
     pp.query("plot_per_exact" , m_plot_per_exact);
     pp.query("plot_per_approx", m_plot_per_approx);
+    pp.query("plot_log_per"   , m_plot_log_per);
 
     if ( (m_plot_int       > 0 && m_plot_per_exact  > 0) ||
          (m_plot_int       > 0 && m_plot_per_approx > 0) ||
-         (m_plot_per_exact > 0 && m_plot_per_approx > 0) ) {
-        amrex::Abort("Must choose only one of plot_int or plot_per_exact or plot_per_approx"); }
+         (m_plot_int       > 0 && m_plot_log_per    > 0) ||
+         (m_plot_per_exact > 0 && m_plot_per_approx > 0) ||
+         (m_plot_per_exact > 0 && m_plot_log_per   > 0) ||
+         (m_plot_per_approx> 0 && m_plot_log_per   > 0) ) {
+        amrex::Abort("Must choose only one of plot_int, plot_per_exact, plot_per_approx or plot_log_per"); }
 
     //
     // Choose which variables to write to plotfile

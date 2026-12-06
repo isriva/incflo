@@ -41,6 +41,7 @@
   # amr.plot_int = 25000
   # amr.plot_int = 2500
   amr.plot_int = 20000
+  # amr.plot_log_per = 0.25
   # amr.plot_int = 250
   # amr.plot_int = 25
   # amr.plot_int = 50

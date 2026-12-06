@@ -91,7 +91,7 @@ void incflo::InitData ()
         if (m_check_int > 0) { WriteCheckPointFile(); m_last_chk = 0; }
 
         // Plot initial distribution
-        if (m_plot_int > 0 || m_plot_per_exact > 0 || m_plot_per_approx > 0)
+        if (m_plot_int > 0 || m_plot_per_exact > 0 || m_plot_per_approx > 0 || m_plot_log_per > 0)
         {
             WritePlotFile();
             m_last_plt = 0;
@@ -243,7 +243,7 @@ void incflo::Evolve()
     if( m_check_int > 0 && m_nstep != m_last_chk) {
         WriteCheckPointFile();
     }
-    if( (m_plot_int > 0 || m_plot_per_exact > 0 || m_plot_per_approx > 0)
+    if( (m_plot_int > 0 || m_plot_per_exact > 0 || m_plot_per_approx > 0 || m_plot_log_per > 0)
         && m_nstep != m_last_plt)
     {
         WritePlotFile();
@@ -346,7 +346,8 @@ void incflo::MakeNewLevelFromScratch (int lev, Real time, const BoxArray& new_gr
 }
 
 bool
-incflo::writeNow(int a_plot_int, Real a_plot_per_approx, Real a_plot_per_exact) const
+incflo::writeNow(int a_plot_int, Real a_plot_per_approx, Real a_plot_per_exact,
+                 Real a_plot_log_per) const
 {
     bool write_now = false;
 
@@ -383,6 +384,31 @@ incflo::writeNow(int a_plot_int, Real a_plot_per_approx, Real a_plot_per_exact) 
 
         if ((num_per_new != num_per_old) && std::abs((m_cur_time - m_dt) - next_plot_time) <= eps)
             num_per_old += 1;
+
+        if (num_per_old != num_per_new)
+            write_now = true;
+    } else if (a_plot_log_per > 0.0) {
+        // Port of Amr::writePlotNow's plot_log_per test: check to see if we've
+        // crossed a a_plot_log_per interval by comparing the number of intervals
+        // that have elapsed for both the current time and the time at the
+        // beginning of this timestep. Write when floor(log10(t)/P) increases,
+        // i.e. once per equal ratio of simulation time. This is purely a function
+        // of (m_cur_time, m_dt), both checkpointed, so the schedule survives
+        // restarts and does not depend on max_step.
+
+        // Unlike Amr::writePlotNow, which seeds num_per_old/new with 0, we use an
+        // unambiguous "before the run" sentinel: for t < 1 the bucket is negative
+        // (with P = 0.25 every t in [10^-0.25, 1) lives in bucket -1), so seeding
+        // with 0 or -1 could miss the first write. With the sentinel, the first
+        // in-loop step (old time exactly 0) always writes.
+        int num_per_old = std::numeric_limits<int>::min();
+        int num_per_new = std::numeric_limits<int>::min();
+        if (m_cur_time - m_dt > Real(0.0)) {
+            num_per_old = static_cast<int>(std::floor(std::log10(m_cur_time - m_dt) / a_plot_log_per));
+        }
+        if (m_cur_time > Real(0.0)) {
+            num_per_new = static_cast<int>(std::floor(std::log10(m_cur_time) / a_plot_log_per));
+        }
 
         if (num_per_old != num_per_new)
             write_now = true;

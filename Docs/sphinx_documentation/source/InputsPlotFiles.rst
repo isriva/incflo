@@ -15,6 +15,10 @@ as whether the EB geometry should be written out.
 |                     | if -1 then no plotfiles will be written at this frequency             |             |           |
 | plot_per_approx     | Time period of plotfile output (approximate); does not modify dt      |    Real     | -1        |
 |                     | if -1 then no plotfiles will be written at this frequency             |             |           |
+| plot_log_per        | Write plotfiles when floor(log10(time)/plot_log_per) increases,       |    Real     | -1        |
+|                     | i.e. log-spaced in time at t = 10**(k*plot_log_per); independent      |             |           |
+|                     | of max_step and restart-safe (does not modify dt);                    |             |           |
+|                     | if -1 then no log-spaced plotfiles will be written                    |             |           |
 +---------------------+-----------------------------------------------------------------------+-------------+-----------+
 +---------------------+-----------------------------------------------------------------------+-------------+-----------+
 | plotfile_on_restart | Should we write a plotfile when we restart (only used if plot_int>0)  |   Bool      | False     |

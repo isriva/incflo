@@ -29,6 +29,7 @@
   # max_step = 12000
   max_step = 24000
   amr.plot_int = 500
+  # amr.plot_log_per = 0.25
   amr.check_int = 500
   incflo.turb_spectrum_int = 500
 
