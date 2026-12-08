@@ -46,6 +46,10 @@ void incflo::prob_init_fluid (int lev)
 
     Real thermal_velocity_stddev = Real(0);
 
+    // probtype 5020 only: thermal noise sampled exactly like probtype 5000,
+    // then added on top of the KH shear by init_KH_2d_smoothed_thermal.
+    MultiFab thermal_noise;
+
     if (3001 == m_probtype || 3002 == m_probtype) {
         ParmParse pp("kh");
         pp.get("eps", kh_eps);
@@ -57,7 +61,7 @@ void incflo::prob_init_fluid (int lev)
         pp.get("U_initial", kh_U_initial);
     }
 
-    if (3020 == m_probtype) {
+    if (3020 == m_probtype || 5020 == m_probtype) {
         ParmParse pp("kh");
         pp.get("sigma", kh_sigma);
         pp.get("U_initial", kh_U_initial);
@@ -160,6 +164,36 @@ void incflo::prob_init_fluid (int lev)
         thermal_velocity_stddev = std::sqrt(
             m_stochastic_k_B * m_stochastic_temperature /
             (m_ro_0 * cell_volume));
+    } else if (5020 == m_probtype) {
+        // Same requirements and stddev as probtype 5000. The noise is sampled
+        // into a temporary buffer in the dispatch below so the KH shear can be
+        // added on top without consuming RNG.
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            m_ro_0 > Real(0),
+            "probtype 5020 requires incflo.ro_0 > 0");
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            m_stochastic_k_B > Real(0),
+            "probtype 5020 requires incflo.stochastic_k_B > 0");
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            m_stochastic_temperature > Real(0),
+            "probtype 5020 requires incflo.stochastic_temperature > 0");
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            m_stochastic_cell_depth > Real(0),
+            "probtype 5020 requires incflo.stochastic_cell_depth > 0");
+
+        Real cell_volume = Real(1);
+        for (int dir = 0; dir < AMREX_SPACEDIM; ++dir) {
+            cell_volume *= dx[dir];
+        }
+#if (AMREX_SPACEDIM == 2)
+        cell_volume *= m_stochastic_cell_depth;
+#endif
+        thermal_velocity_stddev = std::sqrt(
+            m_stochastic_k_B * m_stochastic_temperature /
+            (m_ro_0 * cell_volume));
+
+        thermal_noise.define(ld.velocity.boxArray(), ld.velocity.DistributionMap(),
+                             AMREX_SPACEDIM, 0);
     }
 
     for (MFIter mfi(ld.density); mfi.isValid(); ++mfi)
@@ -385,6 +419,30 @@ void incflo::prob_init_fluid (int lev)
                 vel(i,j,k,n) = thermal_velocity_stddev *
                     RandomNormal(Real(0), Real(1), engine);
             });
+        }
+        else if (5020 == m_probtype)
+        {
+            // Sample the thermal noise exactly as probtype 5000 does -- same
+            // kernel, same loop order and draws -- so with the same incflo.seed
+            // the noise field equals a probtype-5000 run's initial velocity. It
+            // goes into a temporary buffer instead of ld.velocity so the KH
+            // shear setup below can add it without consuming RNG.
+            Array4<Real> const& noise = thermal_noise.array(mfi);
+            ParallelForRNG(vbx, AMREX_SPACEDIM,
+            [=] AMREX_GPU_DEVICE (int i, int j, int k, int n,
+                                  RandomEngine const& engine) noexcept
+            {
+                noise(i,j,k,n) = thermal_velocity_stddev *
+                    RandomNormal(Real(0), Real(1), engine);
+            });
+
+            init_KH_2d_smoothed_thermal(
+                vbx, gbx,
+                ld.velocity.array(mfi),
+                ld.density.array(mfi),
+                ld.tracer.array(mfi),
+                domain, dx, problo, probhi,
+                noise, kh_sigma, kh_U_initial);
         }
         else
         {
@@ -1450,6 +1508,38 @@ void incflo::init_KH_2d_smoothed (Box const& vbx, Box const& /*gbx*/,
         vel(i,j,k,1) = Real(0);
 #if (AMREX_SPACEDIM == 3)
         vel(i,j,k,2) = Real(0);
+#endif
+    });
+}
+
+void incflo::init_KH_2d_smoothed_thermal (Box const& vbx, Box const& /*gbx*/,
+                                          Array4<Real> const& vel,
+                                          Array4<Real> const& /*density*/,
+                                          Array4<Real> const& /*tracer*/,
+                                          Box const& /*domain*/,
+                                          GpuArray<Real, AMREX_SPACEDIM> const& dx,
+                                          GpuArray<Real, AMREX_SPACEDIM> const& problo,
+                                          GpuArray<Real, AMREX_SPACEDIM> const& probhi,
+                                          Array4<Real> const& thermal_noise,
+                                          Real sigma, Real U_initial)
+{
+    const Real Ly = probhi[1] - problo[1];
+    const Real quarter = problo[1] + Real(0.25) * Ly;
+    const Real threequarter = problo[1] + Real(0.75) * Ly;
+
+    // Same smooth shear layer as init_KH_2d_smoothed, plus the pre-sampled
+    // thermal noise (identical to a probtype-5000 initial field with the same
+    // incflo.seed). RNG-free: the noise was drawn in the dispatch.
+    ParallelFor(vbx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
+    {
+        const Real y = problo[1] + (Real(j) + Real(0.5)) * dx[1];
+        vel(i,j,k,0) = Real(0.5) * U_initial *
+            (std::tanh((y - quarter) / sigma) -
+             std::tanh((y - threequarter) / sigma) - Real(1)) +
+            thermal_noise(i,j,k,0);
+        vel(i,j,k,1) = thermal_noise(i,j,k,1);
+#if (AMREX_SPACEDIM == 3)
+        vel(i,j,k,2) = thermal_noise(i,j,k,2);
 #endif
     });
 }

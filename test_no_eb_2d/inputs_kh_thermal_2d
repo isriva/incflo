@@ -1,0 +1,55 @@
+  # Problem specification -- probtype 5020 smoke test: smooth KH shear layer
+  # (like 3020) + thermal-noise IC (like 5000). Run twice with the same rank
+  # count and seed to verify the noise matches a probtype-5000 run: once as-is,
+  # once with incflo.probtype=5000 (kh.* keys are then ignored), and compare
+  # the step-0 plotfiles.
+  amr.max_level           =   0
+  geometry.prob_lo        = 0.0 0.0       # physical lo coordinate
+  geometry.prob_hi        = 1.0 1.0   # physical hi coordinate
+  geometry.is_periodic    =   1   1       # Periodicity x y z (0/1)
+
+  incflo.probtype         = 5020
+  kh.sigma                = 1.6e-2
+  kh.U_initial            = 15
+
+  incflo.mu               = 1.0e-2
+
+  amr.n_cell              = 128 128
+  amr.max_grid_size       = 64 64
+
+  incflo.fixed_dt         = 4.05e-5
+
+  max_step = 1
+  amr.plot_int = 1
+  amr.check_int = 100000
+  incflo.turb_spectrum_int = 100000
+
+  visc_type = 1
+  incflo.use_stochastic_velocity_fluxes = 1
+  incflo.stochastic_k_B = 1.380649e-16
+  incflo.stochastic_temperature = 294.0
+  incflo.stochastic_cell_depth  = 1.6e-4
+
+  incflo.constant_density = true
+  incflo.use_tensor_solve = false
+  incflo.use_tensor_correction = false
+  incflo.PPM_flux_limiter = false
+
+  # incflo.advection_type   = "Godunov"
+  incflo.advection_type   = "WENO5"
+
+  incflo.diffusion_type   = 1             # 0 = Explicit, 1 = Crank-Nicolson, 2 = Implicit
+
+  incflo.verbose          =   2           # incflo_level
+  mac_proj.verbose        =   1           # MAC Projector
+  nodal_proj.verbose      =   1           # Nodal Projector
+
+  scalar_diffusion.verbose       =   1           # Diffusion
+  scalar_diffusion.mg_verbose    =   0           # Diffusion
+
+  tensor_diffusion.verbose       =   1           # Diffusion
+  tensor_diffusion.mg_verbose    =   0           # Diffusion
+
+  # Seeds need to be spaced larger than the number of CPU
+  incflo.seed = 1000
+

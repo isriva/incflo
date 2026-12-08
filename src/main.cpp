@@ -67,9 +67,10 @@ int main(int argc, char* argv[])
             }
         }
 
-        if (5000 == my_incflo.get_probtype()) {
+        if (5000 == my_incflo.get_probtype() || 5020 == my_incflo.get_probtype()) {
             // Initialize the thermal RNG before constructing the initial
-            // equilibrium velocity field in prob_init_fluid.
+            // velocity field in prob_init_fluid (5020 adds the KH shear on top
+            // of the same thermal noise).
             if (my_incflo.get_seed() > 0) {
                 InitRandom(my_incflo.get_seed()+ParallelDescriptor::MyProc(),
                            ParallelDescriptor::NProcs(),
@@ -89,9 +90,9 @@ int main(int argc, char* argv[])
         // Initialize data, parameters, arrays and derived internals
         my_incflo.InitData();
 
-        // Initialize seed for thermal fluctuations. For probtype 5000 the
+        // Initialize seed for thermal fluctuations. For probtype 5000/5020 the
         // RNG was initialized before InitData and should continue from there.
-        if (5000 != my_incflo.get_probtype()) {
+        if (5000 != my_incflo.get_probtype() && 5020 != my_incflo.get_probtype()) {
             if (my_incflo.get_seed() > 0) {
                 // initializes the seed for C++ random number calls
                 InitRandom(my_incflo.get_seed()+ParallelDescriptor::MyProc(),
